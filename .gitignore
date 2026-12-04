@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 打包中间产物（仓库里只保留成品 FormulaDash.exe）
+build/build/
+build/pyi/
+build/dist/
+build/bin/
+
+# 临时文件
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

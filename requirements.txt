@@ -1,0 +1,4 @@
+# Pillow / matplotlib 是运行期依赖；numpy 随 matplotlib 一起装
+Pillow>=10.0
+matplotlib>=3.8
+numpy>=1.26
