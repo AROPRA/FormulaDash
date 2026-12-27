@@ -1,100 +1,84 @@
 # FormulaDash（公式快输）
 
-Windows 上的常驻置顶小面板：**点一下符号或公式片段，直接粘贴到你正在用的聊天框 / 编辑器光标处**。
+Windows 上的公式编辑器：**Rust + Direct2D/DirectWrite** 实现，单个 exe 只有 **832 KB**，不需要 Python、不需要运行时。自 1.2.0 起从 Python 版整体重写为 Rust 版（旧版见提交历史）。
 
-技术要点：窗口带 `WS_EX_NOACTIVATE`，点击面板时**不抢焦点**，所以粘贴发生时目标窗口仍是前台，`Ctrl+V` 落在你原本要输入的位置。
+> 作者：GLM & AROPRA & Gemini · MIT
+> 平台：Windows 10/11 x64
 
-作者：GLM & AROPRA & Gemini
+## 功能
 
----
+- **公式编辑区**：所见即所得的二维排版（分式、根号、上下标、大型运算符、矩阵、方程组、括号伸缩等），基于自研 AST（`ast.rs`）。
+- **多种输出**：
+  - 复制 **LaTeX**（`Ctrl+V` 贴到任意编辑器）；
+  - 复制 **高清 PNG**（Direct2D 渲染，粘贴到任意支持图片的窗口）；
+  - **「导入 Office」**：把当前公式以 OMML 原生公式（Flat OPC XML）写进 Word / WPS，另带 PNG 兜底给 PPT / Excel；
+  - 一键粘贴图片到上一个活动窗口；保存 PNG 到文件。
+- **自动联想**：手打 `fx`、`sin`、`sum`、`int`、`cases`、`mat`、`hbar`、`jw`、`pi` 等会给出模板，`↑↓` 选、`Enter` 确认；方程组内回车加行。
+- **编辑操作**：`Ctrl+Z / Ctrl+Y` 撤销重做，光标 / 选区编辑。
+- **函数绘图**：输入一元表达式（如 `sqrt(9 - x^2)`、`2sin(x)/x`）生成 1:1 函数图像。
+- **悬浮球（Orb）**：逐像素透明、呼吸动画、自动吸附屏幕边缘的浮窗入口。
+- **模板库**：分式、倒数、定积分、根号等一键插入。
 
-## 使用说明
+## 直接用
 
-**直接用（免安装）**
+双击 `FormulaDash.exe`。
 
-双击 `FormulaDash.exe`。它是 PyInstaller 打的单文件包，不需要装 Python。
-
-**基本操作**
-
-| 动作 | 说明 |
-|---|---|
-| 点符号 | 把符号送进剪贴板并粘贴到当前光标处（默认「自动粘贴」开着，点完即发送 Ctrl+V） |
-| `Ctrl + Alt + K` | 全局热键，呼出 / 收起面板 |
-| 标签页 | 常用 / 上标 / 下标 / 箭头逻辑 / 集合数域 / 分数 / 常用组合 / 公式模板，另有「收藏」「自定义」两页 |
-| 右键符号 | 加入收藏、编辑或删除自定义项 |
-| 公式编辑器 | 输 LaTeX 片段，实时渲染预览，可复制成图片 |
-| 关闭窗口 | 收进后台，热键仍可唤出 |
-
-**命令行参数**（自动化 / 截图用）
+命令行自检（不打开主窗口）：
 
 ```powershell
-FormulaDash.exe --tab 常用
-FormulaDash.exe --open-editor --ed-tab 上下标
-FormulaDash.exe --plot "\int_0^\infty e^{-x^2}\,dx"
+FormulaDash.exe --self-test D:\temp\self_test_rs.txt
 ```
 
-**数据在哪**：`%APPDATA%\FormulaPad\data.json`，存收藏、自定义项与窗口位置；出错日志在同目录 `error.log`。程序不联网。
+会跑一遍 AST→LaTeX/OMML 序列化、Direct2D 渲染 PNG、自动补全、表达式求值，写出 `SELF_TEST_PASS` 和若干 PNG。
 
-> 想彻底重置：关掉程序、删掉那个 `data.json`，再开。
+## 从源码构建
 
----
+依赖：
 
-## 自己客制化
-
-### 从源码跑
-
-需要 **Python 3.10+**（源码用了较新的语法），依赖：
+- Rust stable（`rustc 1.100` / `cargo 1.100` 测过）；
+- MSVC 链接器（Visual Studio Build Tools 的「使用 C++ 的桌面开发」）；
+- Windows SDK 的 `rc.exe`（`build.rs` 会到 `C:\Program Files (x86)\Windows Kits\10\bin` 找它来编译图标与 manifest）；
+- crate 只有 `windows 0.58`（features 已在 `Cargo.toml` 里列好）。
 
 ```powershell
-python -m pip install -r requirements.txt
-python formula_pad.py
+cd formuladash-rs
+cargo build --release
+# 产物：target\release\FormulaDash.exe
 ```
 
-`requirements.txt` 里三样：
+`build.rs` 用 `CARGO_MANIFEST_DIR/../build/app.ico` 作图标，`src/d2d.rs` 用 `include_bytes!("../../build/app_logo.png")` 内嵌 logo——两处都相对仓库根目录，**保留下面的目录结构即可**。
 
-| 依赖 | 用途 |
-|---|---|
-| `Pillow` | 生成/合成图片公式、圆角玻璃质感 |
-| `matplotlib` | 用 mathtext 把 LaTeX 渲染成位图 |
-| `numpy` | matplotlib 的间接依赖，公式渲染里也用得到 |
+## 目录
 
-`tkinter` 是标准库，Windows 版 Python 自带；若报缺，重装 Python 时勾选 “tcl/tk and IDLE”。
-
-### 改哪里
-
-| 想改的东西 | 位置 |
-|---|---|
-| 符号表 / 标签页 | `formula_pad.py` 里的 `CATEGORIES`（约 521 行），结构是 `(页名, [(显示, 搜索关键字, 光标偏移), ...])` |
-| 默认数据 | `DEFAULT_DATA`（约 820 行）：`favorites` / `custom` / `auto_paste` / `topmost` / `shift_insert` / `pos` |
-| 配色 | 顶部常量 `BG` / `TITLE_BG` / `BORDER` / `MUTED` / `ACCENT` 等 |
-| 热键 | `HOTKEY_VKS`（`Ctrl + Alt + K` 对应 `0x11, 0x12, 0x4B`） |
-| 字体 | 搜 `Microsoft YaHei` / `SimHei`，以及 `matplotlib.rcParams` 里的字体列表 |
-| 数据目录 | `DATA_DIR`（默认 `%APPDATA%\FormulaPad`） |
-
-### 改完重新打包
-
-```powershell
-python -m pip install pyinstaller
-cd build
-pyinstaller FormulaDash.spec
 ```
-
-`build/FormulaDash.spec` 已用相对路径（源码 `../formula_pad.py`、图标 `app.ico`），产物在 `build/dist/FormulaDash.exe`。
-
-### 依赖环境小结
-
-- 运行 exe：无依赖，Windows 10/11 x64；
-- 从源码运行：Python 3.10+、Pillow、matplotlib、numpy（tkinter 自带）；
-- 重新打包：再加 PyInstaller。
-
----
+FormulaDash.exe       成品（打包自下面的源码）
+formuladash-rs/
+  Cargo.toml / Cargo.lock   包定义与锁定依赖（edition 2021，包名 formuladash-rs，bin 名 FormulaDash）
+  build.rs                  编译图标/manifest 资源，链接进 exe
+  src/
+    main.rs                 入口：画窗口或走 --self-test
+    ast.rs                  结构化公式 AST：LaTeX / OMML 序列化、光标与撤销
+    math_layout.rs          二维排版（框 / 基线、PNG 渲染）
+    d2d.rs                  Direct2D / DirectWrite / WIC 封装
+    ui_main.rs              主窗口、按钮、状态栏、模板区
+    ui_editor.rs            编辑区交互、自动补全、快捷键
+    ui_graph.rs             函数绘图窗口
+    ui_orb.rs               悬浮球（逐像素透明分层窗口）
+    autocomplete.rs         补全词条
+    expr_eval.rs            表达式求值（绘图用）
+    symbols.rs              符号表
+    win32_ops.rs            Win32：剪贴板、粘贴注入、图标、DPI 等
+build/
+  app.ico                   应用图标（build.rs 使用）
+  app_logo.png              logo（d2d.rs include_bytes 内嵌）
+```
 
 ## 已知限制
 
-- 仅 Windows：窗口样式、剪贴板、按键注入都走 Win32 API；
-- 靠 `Ctrl+V` / `Shift+Insert` 投递到前台窗口，个别接管键盘的程序（远程桌面、部分游戏）可能不认；
-- 公式渲染用 matplotlib mathtext，不覆盖完整 LaTeX 宏包。
+- 仅 Windows x64（Direct2D + Win32 窗口样式）。
+- 公式排版与渲染基于 Direct2D/DirectWrite，需要系统字体（数学字体由系统提供）。
+- 没有做安装包，单 exe 便携运行；配置/数据位置以程序内部实现为准。
 
 ## 许可
 
-MIT
+MIT（见 `LICENSE`）。
